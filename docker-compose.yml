@@ -1,0 +1,33 @@
+# ring-mqtt: bridges the Ring account to MQTT so Home Assistant gets interval
+# snapshot cameras (camera.<name>_snapshot) via MQTT discovery.
+# Broker: the mosquitto container in ~/projects/osprey-mqtt (user ringmqtt).
+# Settings: data/config.json (holds the MQTT password; chmod 600, never commit).
+# Ring login token: data/ring-state.json (written by ring-mqtt).
+services:
+  ring-mqtt:
+    image: tsightler/ring-mqtt:5.9.3     # pinned; bump by hand
+    container_name: ring-mqtt
+    restart: unless-stopped
+    environment:
+      - TZ=America/New_York
+    ports:
+      # Login web page, only up when there is no valid Ring token.
+      # LAN address only; from elsewhere use: ssh -L 55123:192.168.0.28:55123 <osprey>
+      - "192.168.0.28:55123:55123"
+      # 8554 (RTSP live view) deliberately not published.
+    volumes:
+      - ./data:/data
+    networks:
+      - osprey-mqtt
+    mem_limit: 512m
+    cpus: "1.0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  osprey-mqtt:
+    name: osprey-mqtt_default
+    external: true
