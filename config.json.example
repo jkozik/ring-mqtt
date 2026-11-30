@@ -1,0 +1,15 @@
+{
+  "mqtt_url": "mqtt://ringmqtt:CHANGE_ME@mosquitto:1883",
+  "mqtt_options": "",
+  "livestream_user": "",
+  "livestream_pass": "",
+  "disarm_code": "",
+  "enable_cameras": true,
+  "enable_modes": false,
+  "enable_panic": false,
+  "hass_topic": "homeassistant/status",
+  "ring_topic": "ring",
+  "location_ids": [
+    "1b47b2d6-53a6-488a-9241-f432fd063739"
+  ]
+}

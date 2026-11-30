@@ -41,3 +41,18 @@ topic (the topics appear in `docker logs ring-mqtt`).
 
 ## Resources (measured 2026-11-28)
 About 255 MB RAM (node ~270 MB RSS + go2rtc ~20 MB), under 1% CPU, 394 MB image.
+
+## Moving to another host
+`data/` is not in git, so it has to be carried over by hand.
+- `data/config.json`: copy it (`scp`, never git), or build it from
+  `config.json.example` and put in the `ringmqtt` password from
+  `~/projects/osprey-mqtt/passwords.env`. Then `chmod 600`.
+- `data/ring-state.json`: copy it too (`scp`, `chmod 600`). It holds the Ring
+  login token and per-camera settings. If you skip it, ring-mqtt starts the
+  login page again (see "Ring login"), and the Bayou camera has to be set back
+  to Snapshot Mode = Interval in HA.
+- `data/go2rtc.yaml`: skip it; ring-mqtt rewrites it at every start.
+- The broker comes too: `~/projects/osprey-mqtt` must be running first,
+  since this container joins its `osprey-mqtt_default` network.
+- In `docker-compose.yml`, change `192.168.0.28` in the 55123 port line to the
+  new host's LAN address.
