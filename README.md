@@ -34,16 +34,28 @@ script (192.168.100.128), which fetches
  #  :  | mosquitto [docker]  |<---------------|  integration (own    |     #
  #  :  | ~/projects/         |    :           |  cloud link, motion  |     #
  #  :  |   osprey-mqtt       |    :           |  clips only)         |     #
- #  :  +---------------------+    :           +----------------------+     #
- #  :                             :                                        #
- #  : . docker network: . . . . . :                                        #
- #      osprey-mqtt_default                                                #
- #                                                                         #
- #=========================================================================#
+ #  :  | + bridge from .174  |    :           +----------------------+     #
+ #  :  +---------------------+    :                                        #
+ #  :            ^                :                                        #
+ #  : . . . . . .|. . . . . . . . :                                        #
+ #   docker net: | osprey-mqtt_default                                     #
+ #===============|=========================================================#
+                 | Tailscale; osprey dials out, pulls weather/scw/# only
+   weewx174, Naperville (.174): mosquitto-scw, 100.64.139.88:1884
+
   Legend: #==# VM   +--+ docker container   . . : docker network
 ```
 
 The Proxmox host under the VM isn't drawn; it matters only if the VM moves.
+
+The bridge at the bottom isn't part of the Ring path. mosquitto also pulls
+weewx weather from Naperville for HA and the Tab5, so in its logs and in MQTT
+Explorer you'll see an `osprey-bridge` connection and `weather/scw/...`
+traffic; that's normal. Ring topics never cross the bridge. If the broker
+moves, the bridge config moves with it: it's a git-ignored file,
+`~/projects/osprey-mqtt/mosquitto/config/conf.d/bridge-naperville.conf`,
+whose password is in `~/secrets/osprey-bridge-credentials.txt`. See the
+"Naperville bridge" section of `~/projects/osprey-mqtt/README.md`.
 
 ## Troubleshooting: Bayou picture not updating
 Work from the source outward; the first hop that fails is the problem.
