@@ -8,6 +8,63 @@ Main use: `camera.bayou_view_from_deck_snapshot` feeds the Naperville webcam
 script (192.168.100.128), which fetches
 `https://ha.jackkozik.com/api/camera_proxy/<entity_id>` with a long-lived token.
 
+## How it fits together
+
+```
+ Ring cloud (api.ring.com)                  Naperville webcam script
+   Bayou camera, Osprey House                 192.168.100.128
+        ^   |                                   |  every ~14 min:
+ HTTPS  |   | snapshots,                        |  GET /api/camera_proxy/
+ (token |   | device state                      |  camera.bayou_view_from_
+ in ring-   |                                   |  deck_snapshot (HA token)
+ state.json)|                                   v
+ #======|===v======= osprey: Proxmox VM, 192.168.0.28 =====================#
+ #      |   |                                 +----------------------+     #
+ #  . . | . | . . . . . . . . . . .           | cloudflared [docker] |     #
+ #  :   |   v                     :           | ha.jackkozik.com     |     #
+ #  :  +---------------------+    :           +----------------------+     #
+ #  :  | ring-mqtt [docker]  |    :                      |                 #
+ #  :  | tsightler 5.9.3     |    :                      v                 #
+ #  :  | :55123 login page   |    :           +----------------------+     #
+ #  :  |  (only if no token) |    :           | homeassistant        |     #
+ #  :  +---------------------+    :           | [docker, host net]   |     #
+ #  :       | MQTT, user ringmqtt :           |  MQTT discovery ->   |     #
+ #  :       v                     :           |  camera.*_snapshot   |     #
+ #  :  +---------------------+    :    1883   |  official Ring       |     #
+ #  :  | mosquitto [docker]  |<---------------|  integration (own    |     #
+ #  :  | ~/projects/         |    :           |  cloud link, motion  |     #
+ #  :  |   osprey-mqtt       |    :           |  clips only)         |     #
+ #  :  +---------------------+    :           +----------------------+     #
+ #  :                             :                                        #
+ #  : . docker network: . . . . . :                                        #
+ #      osprey-mqtt_default                                                #
+ #                                                                         #
+ #=========================================================================#
+  Legend: #==# VM   +--+ docker container   . . : docker network
+```
+
+The Proxmox host under the VM isn't drawn; it matters only if the VM moves.
+
+## Troubleshooting: Bayou picture not updating
+Work from the source outward; the first hop that fails is the problem.
+1. **Ring cloud / camera**: Ring app, Bayou camera: battery OK, online, and
+   Snapshot Capture on (14 min). A dead battery or Wi-Fi drop stops everything.
+2. **ring-mqtt**: `docker logs --tail 50 ring-mqtt`. "no refresh token" or
+   auth errors mean Ring revoked the login; see "Ring login" below.
+   Container not running: `cd ~/projects/ring-mqtt && docker compose up -d`.
+3. **mosquitto**: `docker ps` shows `mosquitto` up, and `docker logs mosquitto`
+   shows `ringmqtt` connecting. To watch traffic, use MQTT Explorer as the
+   read-only `explorer` user (tunnel to local port 11883).
+4. **Home Assistant**: Developer Tools > States >
+   `camera.bayou_view_from_deck_snapshot`; its `timestamp` attribute (epoch
+   seconds) should be under ~15 min old. If the entity is unavailable, check
+   Settings > Devices & services > MQTT is connected.
+5. **cloudflared**: `docker logs --tail 20 cloudflared`, and
+   https://ha.jackkozik.com loads from outside.
+6. **Webcam script (.128)**: from 192.168.100.128,
+   `curl -s -o /tmp/b.jpg -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://ha.jackkozik.com/api/camera_proxy/camera.bayou_view_from_deck_snapshot`
+   should print 200. 401 means the HA long-lived token expired or was deleted.
+
 ## Pieces
 - `docker-compose.yml`: image pinned to 5.9.3; joins the `osprey-mqtt_default`
   network and talks to the `mosquitto` container as MQTT user `ringmqtt`
